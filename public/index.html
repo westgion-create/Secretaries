@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wise &amp; Skilled Scribes: Administration Check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css"></head>
+<body><main id="app"></main>
+<script src="config.js"></script>
+<script src="questions.js"></script>
+<script>
+var app=document.getElementById("app"),me={},ans=[],i=0,draft={};
+function h(t,a,k){var e=document.createElement(t);for(var x in a||{}){if(x==="class")e.className=a[x];else if(x.slice(0,2)==="on")e.addEventListener(x.slice(2),a[x]);else e.setAttribute(x,a[x])}
+[].concat.apply([],[].concat(k===undefined?[]:k)).forEach(function(c){e.appendChild(typeof c==="string"?document.createTextNode(c):c)});return e}
+function show(){app.replaceChildren.apply(app,[].concat.apply([],arguments));window.scrollTo(0,0)}
+function sum(a){return a.reduce(function(x,y){return x+y},0)}
+function home(){
+ var n=h("input",{id:"n",autocomplete:"name",placeholder:"Your full name"}),
+ p=h("input",{id:"p",type:"tel",autocomplete:"tel",placeholder:"e.g. 08012345678"}),
+ o=h("select",{id:"o"},[h("option",{value:""},"Choose your office")].concat(OFFICES.map(function(x){return h("option",{value:x},x)}))),
+ c=h("input",{id:"c",placeholder:"Your chapter"}),
+ z=h("select",{id:"z"},[h("option",{value:""},"Choose your zone")].concat(Object.keys(ZONES).map(function(r){return h("optgroup",{label:r},ZONES[r].map(function(x){return h("option",{value:x},x)}))}))),
+ rg=h("div",{class:"region mut"},"Region: choose your zone first"),
+ cl=h("label",{for:"c"},"Chapter"),
+ b=h("button",{disabled:"disabled",onclick:function(){me={name:n.value.trim(),phone:normPhone(p.value),office:o.value,chapter:c.value.trim(),zone:z.value,region:regionOf(z.value)};ans=[];i=0;ask()}},"Start the check");
+ var chk=function(){var zs=o.value==="Zonal Secretary";cl.textContent=zs?"Chapter (leave blank if you are a Zonal Secretary)":"Chapter";rg.textContent=z.value?"Region: "+regionOf(z.value):"Region: choose your zone first";
+  b.disabled=!(n.value.trim()&&normPhone(p.value).length>=10&&o.value&&z.value&&(zs||c.value.trim()))};
+ [n,p,o,c,z].forEach(function(e){e.oninput=e.onchange=chk});
+ show(h("h1",{},"Wise & Skilled Scribes: Administration Check"),
+ h("p",{class:"tagline"},"A wise scribe knows how to lead. A skilled scribe knows how to execute. A Wise & Skilled Scribe possesses both."),
+ h("p",{class:"mut"},"Answer "+Q.length+" short questions on the soft skills (being wise) and the core tools (being skilled) that every FECA Nigeria Scribe is growing in over 2026 to 2028. You will see your score, your strongest areas and the areas to grow. Nothing is marked pass or fail. Your result goes to the leaders so they can place you in a small growth group."),
+ h("div",{class:"card"},[h("label",{for:"n"},"Full name"),n,h("label",{for:"p"},"WhatsApp number"),p,h("label",{for:"o"},"Office"),o,cl,c,h("label",{for:"z"},"Zone"),z,h("label",{},"Region"),rg,h("div",{class:"acts"},b)]));
+}
+function ask(){
+ var q=Q[i];
+ show(h("div",{class:"prog"},h("i",{style:"width:"+(i/Q.length*100)+"%"})),h("p",{class:"mut sm"},"Question "+(i+1)+" of "+Q.length),h("h2",{},q.q),
+ q.o.map(function(o,j){return h("button",{class:"opt",onclick:function(){ans[i]=j;i++;i<Q.length?ask():done()}},o)}));
+}
+function scores(){var s=AREAS.map(function(){return 0});ans.forEach(function(v,j){if(v===Q[j].c)s[Math.floor(j/3)]++});return s}
+function done(){
+ var s=scores(),tot=sum(s),pct=Math.round(tot/Q.length*100),mx=Math.max.apply(0,s),mn=Math.min.apply(0,s);
+ var lab=function(v){return v===3?"Strong":v===2?"Developing":"Needs growth"};
+ var block=function(title,from,to){var rows=[];for(var j=from;j<to;j++)rows.push(h("div",{},[h("div",{class:"row"},[h("span",{},AREAS[j]),h("span",{class:"tag "+(s[j]===mx&&mx>mn?"s":s[j]===mn&&mx>mn?"w":"")},s[j]+"/3 · "+lab(s[j]))]),h("div",{class:"bar"},h("i",{style:"width:"+(s[j]/3*100)+"%"}))]));
+  var sub=sum(s.slice(from,to));return [h("h3",{},title+": "+sub+" of "+(to-from)*3)].concat(rows)};
+ var st=AREAS.filter(function(a,j){return s[j]===mx}),wk=AREAS.filter(function(a,j){return s[j]===mn});
+ var sm=mx===mn?"Your scores are even across all areas.":"Strongest: "+st.join(", ")+". Grow next: "+wk.join(", ")+".";
+ var status=h("p",{class:"sm mut"},"Sending your result to the leaders…");
+ show(h("p",{class:"mut"},me.name+" · "+me.office+" · "+me.region+" Region"),h("h1",{},"Your result"),
+ h("div",{class:"card"},[h("div",{class:"big"},pct+"%"),h("p",{class:"mut"},tot+" of "+Q.length+" correct"),h("p",{},sm)]),
+ h("div",{class:"card"},[h("h2",{},"Your areas")].concat(block("Wise",0,WISE),block("Skilled",WISE,AREAS.length))),h("div",{class:"card"},status));
+ function send(){fetch("/api/submit",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({name:me.name,phone:me.phone,office:me.office,chapter:me.chapter,zone:me.zone,region:me.region,s:s,answers:ans})})
+ .then(function(r){if(!r.ok)throw 0;status.className="sm s";status.textContent="Your result has been sent to the leaders. You will be told which growth group you are in. You can close this page."})
+ .catch(function(){status.className="sm w";status.textContent="Your result could not be sent. Check your network and try again. ";status.appendChild(h("button",{class:"ghost",onclick:function(){status.className="sm mut";status.textContent="Sending your result to the leaders…";send()}},"Try again"))})}
+ send();
+}
+home();
+</script></body></html>
